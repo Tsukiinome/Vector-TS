@@ -3,6 +3,7 @@
 #include <sched.h>
 #include <stdlib.h>
 #include <sys/mount.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -20,9 +21,25 @@ struct UniqueFd {
     operator int() const { return fd; }
 };
 
+// Peels off every layer of our own wrapper that is stacked on `target`, stopping at the first one
+// that is not ours. A daemon that was replaced without being stopped leaves several layers behind,
+// and removing only the top one would leave the wrapper running on every dex2oat invocation.
+static void detach_wrapper(const char *target, const char *wrapper) {
+    struct stat w;
+    if (!target || wrapper[0] == '\0' || stat(wrapper, &w) != 0) return;
+    for (int i = 0; i < 8; i++) {
+        struct stat t;
+        if (stat(target, &t) != 0 || t.st_dev != w.st_dev || t.st_ino != w.st_ino) return;
+        if (umount2(target, MNT_DETACH) != 0) {
+            PLOGE("detach dex2oat wrapper");
+            return;
+        }
+    }
+}
+
 extern "C" JNIEXPORT void JNICALL Java_org_matrix_vector_daemon_env_Dex2OatServer_doMountNative(
     JNIEnv *env, jobject, jboolean enabled, jstring r32, jstring d32, jstring r64, jstring d64) {
-    char dex2oat32[PATH_MAX], dex2oat64[PATH_MAX];
+    char dex2oat32[PATH_MAX] = {}, dex2oat64[PATH_MAX] = {};
     if (realpath("bin/dex2oat32", dex2oat32) == nullptr) {
         PLOGE("resolve realpath for bin/dex2oat32");
     }
@@ -71,10 +88,10 @@ extern "C" JNIEXPORT void JNICALL Java_org_matrix_vector_daemon_env_Dex2OatServe
             execlp("resetprop", "resetprop", "--delete", "dalvik.vm.dex2oat-flags", nullptr);
         } else {
             LOGI("Disable dex2oat wrapper");
-            if (r32p) umount(r32p);
-            if (d32p) umount(d32p);
-            if (r64p) umount(r64p);
-            if (d64p) umount(d64p);
+            detach_wrapper(r32p, dex2oat32);
+            detach_wrapper(d32p, dex2oat32);
+            detach_wrapper(r64p, dex2oat64);
+            detach_wrapper(d64p, dex2oat64);
             execlp("resetprop", "resetprop", "dalvik.vm.dex2oat-flags", "--inline-max-code-units=0",
                    nullptr);
         }

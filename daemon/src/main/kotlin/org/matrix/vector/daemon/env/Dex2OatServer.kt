@@ -83,8 +83,12 @@ object Dex2OatServer {
     fun stopWatching() = observers.forEach(FileObserver::stopWatching)
   }
 
+  /** Set by [shutdown]: the wrapper is gone for good and nothing here may mount it again. */
+  @Volatile private var shuttingDown = false
+
   private fun onSelinuxEvent() {
     synchronized(this) {
+      if (shuttingDown) return
       if (compatibility == DEX2OAT_CRASHED) {
         SelinuxObserver.stopWatching()
         return
@@ -209,7 +213,36 @@ object Dex2OatServer {
     doMountNative(enabled, dex2oatArray[0], dex2oatArray[1], dex2oatArray[2], dex2oatArray[3])
   }
 
+  /** True while any dex2oat binary still resolves to our wrapper in the global namespace. */
+  private fun wrapperStillMounted(): Boolean {
+    for (i in 0 until 4) {
+      val bin = dex2oatArray[i] ?: continue
+      try {
+        val apex = Os.stat("/proc/1/root$bin")
+        val wrapper = Os.stat(if (i < 2) WRAPPER32 else WRAPPER64)
+        if (apex.st_dev == wrapper.st_dev && apex.st_ino == wrapper.st_ino) return true
+      } catch (e: ErrnoException) {
+        // Unreadable means not provably ours; the next pass of the loop decides for the rest.
+      }
+    }
+    return false
+  }
+
+  /**
+   * Takes the wrapper off every dex2oat binary for a daemon that is about to exit, so that the one
+   * that replaces it starts from the stock binaries instead of on top of this one's mounts.
+   * Returns true when none of our layers is left.
+   */
+  fun shutdown(): Boolean =
+      synchronized(this) {
+        shuttingDown = true
+        SelinuxObserver.stopWatching()
+        if (wrapperStillMounted()) doMount(false)
+        !wrapperStillMounted()
+      }
+
   fun start() {
+    if (shuttingDown) return
     if (notMounted()) {
       doMount(true)
       if (notMounted()) {
@@ -271,7 +304,7 @@ object Dex2OatServer {
         }
         .onFailure {
           Log.e(TAG, "Dex2oat wrapper daemon crashed", it)
-          if (compatibility == DEX2OAT_OK) {
+          if (compatibility == DEX2OAT_OK && !shuttingDown) {
             doMount(false)
             compatibility = DEX2OAT_CRASHED
           }
