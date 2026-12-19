@@ -2,6 +2,6 @@ id=zygisk_vector
 name=Vector-TS
 version=${versionName} (${versionCode}-${versionHash})
 versionCode=${versionCode}
-author=Tsukiinome (fork of Vector by JingMatrix)
+author=Tsukiinome (based on jingmatrix Vector)
 description=A modern, Xposed-compatible framework for Android application hooking. (Android 8.1 ~ 17)
 updateJson=https://raw.githubusercontent.com/Tsukiinome/Vector-TS/master/zygisk/update.json
