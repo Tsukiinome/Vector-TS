@@ -51,6 +51,39 @@ object Dex2OatServer {
 
   private external fun getSockPath(): String
 
+  private external fun enableDex2OatPropertyFallbackNative(): Boolean
+
+  private external fun disableDex2OatPropertyFallbackNative(): Boolean
+
+  /**
+   * Whether the `dalvik.vm.dex2oat-flags` property fallback is currently engaged. Only touched
+   * from [enableDex2OatPropertyFallback] and [disableDex2OatPropertyFallback], both called while
+   * holding the monitor on [Dex2OatServer] from [onSelinuxEvent] or [start], so this never needs
+   * its own lock.
+   */
+  private var dex2OatPropertyFallbackEnabled = false
+
+  /**
+   * Falls back to setting `dalvik.vm.dex2oat-flags` directly once the wrapper mount itself is
+   * confirmed unusable. Idempotent, and never called for an ordinary, transient unmount (SELinux
+   * going permissive, a policy check, a retry): doing that on every toggle used to leave the
+   * property area churning for no benefit, see the native side for the rest of that history.
+   */
+  private fun enableDex2OatPropertyFallback(reason: String) {
+    if (dex2OatPropertyFallbackEnabled) return
+    dex2OatPropertyFallbackEnabled = true
+    val ok = runCatching { enableDex2OatPropertyFallbackNative() }.getOrDefault(false)
+    Log.w(TAG, "dex2oat wrapper unavailable ($reason); falling back to dalvik.vm.dex2oat-flags" +
+            if (ok) "" else " (resetprop failed)")
+  }
+
+  /** Reverts [enableDex2OatPropertyFallback] once the wrapper mount is confirmed working again. */
+  private fun disableDex2OatPropertyFallback() {
+    if (!dex2OatPropertyFallbackEnabled) return
+    dex2OatPropertyFallbackEnabled = false
+    runCatching { disableDex2OatPropertyFallbackNative() }
+  }
+
   /** The nodes whose writes mean the SELinux state this daemon depends on may have moved. */
   private val SELINUX_NODES = listOf("/sys/fs/selinux/enforce", "/sys/fs/selinux/policy")
 
@@ -113,8 +146,10 @@ object Dex2OatServer {
             doMount(false)
             compatibility = DEX2OAT_MOUNT_FAILED
             SelinuxObserver.stopWatching()
+            enableDex2OatPropertyFallback("mount re-check failed")
           } else {
             compatibility = DEX2OAT_OK
+            disableDex2OatPropertyFallback()
           }
         }
       }
@@ -215,6 +250,7 @@ object Dex2OatServer {
       if (notMounted()) {
         doMount(false)
         compatibility = DEX2OAT_MOUNT_FAILED
+        enableDex2OatPropertyFallback("initial mount failed")
         return
       }
     }
@@ -274,6 +310,7 @@ object Dex2OatServer {
           if (compatibility == DEX2OAT_OK) {
             doMount(false)
             compatibility = DEX2OAT_CRASHED
+            enableDex2OatPropertyFallback("wrapper socket loop crashed")
           }
         }
   }
