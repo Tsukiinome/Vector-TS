@@ -305,6 +305,22 @@ subprojects {
                         "-DPHMAP_HAVE_SSSE3=0",
                     )
 
+                // Lets the linker's --gc-sections (below) see which functions and data nothing
+                // outside the library reaches, and keeps anything that isn't part of an exported
+                // API out of the dynamic symbol table. Added to the shared flags list rather than
+                // a *_RELEASE-only variable: CMake's own release default for these compilers is
+                // "-O3 -DNDEBUG", kept separately as CMAKE_C/CXX_FLAGS_RELEASE, and setting that
+                // variable from the command line replaces it outright instead of adding to it.
+                // Applied to every build type and ABI alike; it changes what the compiler keeps,
+                // not what runs on which device. Every symbol a loader needs to find us by already
+                // opts back in at its own definition: JNIEXPORT carries default visibility on
+                // Android's NDK headers, and zygisk.hpp marks zygisk_module_entry and
+                // zygisk_companion_entry default itself, so neither JNI nor the Zygisk API loses
+                // anything.
+                val sizeFlags = listOf("-ffunction-sections", "-fdata-sections", "-fvisibility=hidden")
+                // C++-only: not a valid flag for the C compiler.
+                val cppOnlySizeFlags = listOf("-fvisibility-inlines-hidden")
+
                 // CMake 4.5 turns `import std` on for C++23 targets, but its probe resolves the std
                 // module to the host's libstdc++ and cross-compiles it for Android, which the NDK
                 // sysroot cannot satisfy. Point the synthesised std target at the NDK's own libc++
@@ -322,16 +338,20 @@ subprojects {
                     listOfNotNull(
                         "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
                         "-DVECTOR_ROOT=${rootDir.absolutePath}",
-                        // Enforce 16 KB page size alignment for Android 15+ compatibility
-                        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
-                        "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                        // Enforce 16 KB page size alignment for Android 15+ compatibility.
+                        // --gc-sections rides the same flags: it needs nothing config-specific, and
+                        // these two variables have no meaningful CMake-supplied default to lose by
+                        // being set from the command line (unlike the compiler *_RELEASE flags
+                        // above).
+                        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,--gc-sections",
+                        "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,--gc-sections",
                         libcxxModulesJson?.let { "-DCMAKE_CXX_STDLIB_MODULES_JSON=$it" },
                     )
 
                 externalNativeBuild {
                     cmake {
-                        cFlags.addAll(flags)
-                        cppFlags.addAll(flags)
+                        cFlags.addAll(flags + sizeFlags)
+                        cppFlags.addAll(flags + sizeFlags + cppOnlySizeFlags)
                         arguments.addAll(args)
                     }
                 }
@@ -340,10 +360,26 @@ subprojects {
             buildTypes.getByName("release").apply {
                 externalNativeBuild {
                     cmake {
-                        arguments.add(
-                            "-DDEBUG_SYMBOLS_PATH=${
-                                layout.buildDirectory.dir("symbols").get().asFile.absolutePath
-                            }"
+                        arguments.addAll(
+                            listOf(
+                                "-DDEBUG_SYMBOLS_PATH=${
+                                    layout.buildDirectory.dir("symbols").get().asFile.absolutePath
+                                }",
+                                // Thin LTO, release builds only: every one of our .so/exe targets is
+                                // built from a single CMake invocation per ABI (the static `native`
+                                // lib and its consumer together), so the linker can see across what
+                                // used to be translation-unit boundaries and drop what nothing
+                                // calls. A plain, independent CMake switch -- unlike the *_FLAGS
+                                // variables, it has no string default of its own to clobber. Applies
+                                // to every ABI the same way; it changes code generation, not what
+                                // runs on which device.
+                                //
+                                // Deliberately no --icf identical-code-folding on top of this: this
+                                // is a hooking framework, so two trampolines that happen to compile
+                                // identically must keep distinct addresses, not fold into one and
+                                // silently misattribute a hook.
+                                "-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON",
+                            )
                         )
                     }
                 }
