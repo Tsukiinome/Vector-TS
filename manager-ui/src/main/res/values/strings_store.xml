@@ -59,6 +59,7 @@
     <string name="store_install">Install</string>
     <string name="store_reinstall">Reinstall</string>
     <string name="store_choose_asset">Choose a file to install</string>
+    <string name="store_share_asset">Share this file\'s link</string>
     <plurals name="store_asset_downloads">
         <item quantity="one">%1$d download</item>
         <item quantity="other">%1$d downloads</item>
