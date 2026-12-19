@@ -531,9 +531,31 @@ object ConfigCache {
                   // A raw parse carries no version; backfillLoadedVersions supplies it later.
                   module.applicationInfo = pkg.applicationInfo
                 }
-                .onFailure {
-                  Log.w(TAG, "PackageParser failed for $apkPath, using fallback ApplicationInfo")
-                  module.applicationInfo = ApplicationInfo().apply { packageName = pkgName }
+                .onFailure { packageParserFailure ->
+                  // PackageParser validates far more of the APK than injecting this module needs
+                  // to; BootstrapManifest reads the same binary manifest through AssetManager's
+                  // own, much less strict parser, and still comes up with a usable
+                  // ApplicationInfo in cases PackageParser refuses outright.
+                  module.applicationInfo =
+                      runCatching {
+                            BootstrapManifest.readWithFallback(
+                                FileSystem.toGlobalNamespace(apkPath).path, apkPath, pkgName)
+                          }
+                          .onSuccess {
+                            Log.w(
+                                TAG,
+                                "PackageParser failed for $apkPath, used manifest",
+                                packageParserFailure)
+                          }
+                          .getOrElse { manifestFailure ->
+                            packageParserFailure.addSuppressed(manifestFailure)
+                            Log.w(
+                                TAG,
+                                "PackageParser and manifest both failed for $apkPath, using" +
+                                    " fallback ApplicationInfo",
+                                packageParserFailure)
+                            ApplicationInfo().apply { packageName = pkgName }
+                          }
                 }
 
             // Always apply the critical paths manually, even on fallback
