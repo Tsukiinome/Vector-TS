@@ -11,6 +11,8 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Share
+import android.content.Intent
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -923,6 +925,33 @@ private fun AssetSheet(release: Release, onDismiss: () -> Unit, onPick: (Release
                         }
                     Text(listOfNotNull(size, downloads).joinToString("  ·  "))
                 },
+                // Sharing the asset's own link is a separate action from picking it to install, so
+                // it sits as its own trailing target rather than inside the row's click -- tapping
+                // share should never also kick off a download.
+                trailingContent =
+                    if (asset.downloadUrl == null) null
+                    else
+                        @Composable {
+                            // Re-read rather than trusted as a smart cast: this lambda is stored
+                            // for Compose to invoke later, not run inline where the null check
+                            // above is visible, so the compiler cannot carry that check in here.
+                            val downloadUrl = checkNotNull(asset.downloadUrl)
+                            IconButton(
+                                onClick = {
+                                    val sendIntent =
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, downloadUrl)
+                                        }
+                                    context.startActivity(Intent.createChooser(sendIntent, null))
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Share,
+                                    contentDescription = stringResource(UiR.string.store_share_asset),
+                                )
+                            }
+                        },
                 colors = sheetRowColors,
             ) { Text(asset.name.orEmpty()) }
         }
