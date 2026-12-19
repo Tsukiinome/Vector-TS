@@ -1,13 +1,14 @@
 <div align="center">
 
-# Vector Framework
+# Vector-TS
 
 **A high-performance ART hooking framework for modern Android**
 
-[![Build](https://img.shields.io/github/actions/workflow/status/JingMatrix/Vector/core.yml?branch=master&event=push&logo=github&label=Build)](https://github.com/JingMatrix/Vector/actions/workflows/core.yml?query=event%3Apush+branch%3Amaster+is%3Acompleted)
-[![Crowdin](https://img.shields.io/badge/Localization-Crowdin-blueviolet?logo=Crowdin)](https://crowdin.com/project/lsposed_jingmatrix)
-[![Download](https://img.shields.io/github/v/release/JingMatrix/Vector?color=orange&logoColor=orange&label=Download&logo=DocuSign)](https://github.com/JingMatrix/Vector/releases/latest)
-[![Total](https://shields.io/github/downloads/JingMatrix/Vector/total?logo=Bookmeter&label=Counts&logoColor=yellow&color=yellow)](https://github.com/JingMatrix/Vector/releases)
+*A fork of [Vector](https://github.com/JingMatrix/Vector) by JingMatrix, maintained by [Tsukiinome](https://github.com/Tsukiinome).*
+
+[![Build](https://img.shields.io/github/actions/workflow/status/Tsukiinome/Vector-TS/core.yml?branch=master&event=push&logo=github&label=Build)](https://github.com/Tsukiinome/Vector-TS/actions/workflows/core.yml?query=event%3Apush+branch%3Amaster+is%3Acompleted)
+[![Download](https://img.shields.io/github/v/release/Tsukiinome/Vector-TS?color=orange&logoColor=orange&label=Download&logo=DocuSign)](https://github.com/Tsukiinome/Vector-TS/releases/latest)
+[![Total](https://shields.io/github/downloads/Tsukiinome/Vector-TS/total?logo=Bookmeter&label=Counts&logoColor=yellow&color=yellow)](https://github.com/Tsukiinome/Vector-TS/releases)
 
 </div>
 
@@ -15,7 +16,7 @@
 
 ### Introduction
 
-Vector is a Zygisk module providing an ART hooking framework that maintains API consistency with the original Xposed. It is engineered on top of [LSPlant](https://github.com/JingMatrix/LSPlant) to deliver a stable, native-level instrumentation environment.
+Vector-TS is a Zygisk module providing an ART hooking framework that maintains API consistency with the original Xposed. It is engineered on top of [LSPlant](https://github.com/JingMatrix/LSPlant) to deliver a stable, native-level instrumentation environment.
 
 The framework allows modules to modify system and application behavior in-memory. Because no APK files are modified, changes are non-destructive, easily reversible via reboot, and compatible across various ROMs and Android versions.
 
@@ -23,7 +24,7 @@ The framework allows modules to modify system and application behavior in-memory
 
 ### Compatibility
 
-Vector supports devices running **Android 8.1 through Android 17 Beta**.
+Vector-TS supports devices running **Android 8.1 through Android 17 Beta**.
 
 > [!TIP]
 > This framework requires a recent installation of Magisk or KernelSU with Zygisk enabled.
@@ -44,8 +45,8 @@ Vector supports devices running **Android 8.1 through Android 17 Beta**.
 
 | Channel | Source |
 | :--- | :--- |
-| **Stable Releases** | [GitHub Releases](https://github.com/JingMatrix/Vector/releases) |
-| **Canary (CI) Builds** | [GitHub Actions](https://github.com/JingMatrix/Vector/actions/workflows/core.yml?query=branch%3Amaster) |
+| **Stable Releases** | [GitHub Releases](https://github.com/Tsukiinome/Vector-TS/releases) |
+| **Canary (CI) Builds** | [GitHub Actions](https://github.com/Tsukiinome/Vector-TS/actions/workflows/core.yml?query=branch%3Amaster) |
 
 > [!NOTE]
 > Debug builds are recommended for users encountering issues or performing troubleshooting.
@@ -63,9 +64,8 @@ Vector supports devices running **Android 8.1 through Android 17 Beta**.
 
 If you encounter issues or wish to help improve the project, please refer to the resources below.
 
-*   **Troubleshooting:** Consult the [guide](https://github.com/JingMatrix/Vector/issues/123) before reporting bugs.
-*   **Discussions:** Join our community on [GitHub Discussions](https://github.com/JingMatrix/Vector/discussions).
-*   **Localization:** Help translate the project via [Crowdin](https://crowdin.com/project/lsposed_jingmatrix).
+*   **Troubleshooting:** Consult the upstream [guide](https://github.com/JingMatrix/Vector/issues/123) before reporting bugs.
+*   **Issues:** Report fork-specific problems on [this repository's issue tracker](https://github.com/Tsukiinome/Vector-TS/issues).
 
 > [!IMPORTANT]
 > Bug reports are only accepted if they are based on the **latest debug build**.
@@ -87,8 +87,8 @@ Vector supports both legacy and modern hooking standards to ensure broad module 
 > [!NOTE]
 > Vector supports the `libxposed` API via two git submodules: the [module API](./xposed/) and the [service API](./services/).
 >
-> A successful GitHub Actions build of the [master](https://github.com/JingMatrix/Vector/tree/master) branch indicates that Vector fully supports these APIs at those specific commits.
-> Developers are suggested to check out the same commits as Vector.
+> A successful GitHub Actions build of the [master](https://github.com/Tsukiinome/Vector-TS/tree/master) branch indicates that Vector-TS fully supports these APIs at those specific commits.
+> Developers are suggested to check out the same commits as Vector-TS.
 
 ---
 
@@ -96,6 +96,7 @@ Vector supports both legacy and modern hooking standards to ensure broad module 
 
 This project is made possible by the following open-source contributions:
 
+*   [Vector](https://github.com/JingMatrix/Vector) by JingMatrix: the upstream project this is forked from, and the source of nearly all of this framework's code.
 *   [Magisk](https://github.com/topjohnwu/Magisk/): The foundation of Android customization.
 *   [LSPlant](https://github.com/JingMatrix/LSPlant): The core ART hooking engine.
 *   [XposedBridge](https://github.com/rovo89/XposedBridge): The standard Xposed APIs.
@@ -118,4 +119,4 @@ This project is made possible by the following open-source contributions:
 
 ### License
 
-Vector is licensed under the [GNU General Public License v3](http://www.gnu.org/copyleft/gpl.html).
+Vector-TS, like the Vector project it is forked from, is licensed under the [GNU General Public License v3](http://www.gnu.org/copyleft/gpl.html). The original copyright notices are preserved throughout the source tree, as the license requires.
