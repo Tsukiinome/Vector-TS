@@ -924,8 +924,11 @@ class GitHubRepository(
             .getOrDefault(0L)
 
     companion object {
-        const val OWNER = "JingMatrix"
-        const val REPO = "$OWNER/Vector"
+        // Points at the fork's own repository, so the home feed, canary list, releases and
+        // "open on GitHub" links all lead where this build's commits, PRs and releases actually
+        // live -- never back at the upstream project this was forked from (JingMatrix/Vector).
+        const val OWNER = "Tsukiinome"
+        const val REPO = "$OWNER/Vector-TS"
         const val REPO_URL = "https://github.com/$REPO"
         const val ISSUES_URL = "$REPO_URL/issues"
         const val PULLS_URL = "$REPO_URL/pulls"
