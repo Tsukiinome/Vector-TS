@@ -9,6 +9,7 @@ import org.matrix.vector.manager.di.ServiceLocator
 import org.matrix.vector.manager.ipc.DaemonClient
 import org.matrix.vector.manager.logI
 import org.matrix.vector.manager.logW
+import org.matrix.vector.ui.store.RepoSource
 import org.matrix.vector.ui.store.RepoVersion
 import org.matrix.vector.ui.store.StoreLog
 import org.matrix.vector.ui.store.StoreRepository
@@ -20,8 +21,19 @@ import org.matrix.vector.ui.store.StoreRepository
  * are re-read whenever its binder arrives, and log lines go through [logI] and [logW], which is
  * what puts them in the Verbose tab and the exported zip.
  */
-class RepoRepository(client: OkHttpClient, daemon: DaemonClient, scope: CoroutineScope) :
-    StoreRepository(client, scope, VectorLog, { daemon.installedVersions() }) {
+class RepoRepository(
+    client: OkHttpClient,
+    daemon: DaemonClient,
+    scope: CoroutineScope,
+    settings: SettingsRepository,
+) :
+    StoreRepository(
+        client,
+        scope,
+        VectorLog,
+        { daemon.installedVersions() },
+        repoSource = { parseRepoSource(settings.repoSource.value) },
+    ) {
 
     init {
         scope.launch {
