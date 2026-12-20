@@ -9,10 +9,10 @@ import org.matrix.vector.manager.di.ServiceLocator
 import org.matrix.vector.manager.ipc.DaemonClient
 import org.matrix.vector.manager.logI
 import org.matrix.vector.manager.logW
-import org.matrix.vector.ui.store.RepoSource
 import org.matrix.vector.ui.store.RepoVersion
 import org.matrix.vector.ui.store.StoreLog
 import org.matrix.vector.ui.store.StoreRepository
+import org.matrix.vector.ui.store.parseRepoSource
 
 /**
  * The Store's data for Vector: [StoreRepository], with the daemon as what knows the device.
