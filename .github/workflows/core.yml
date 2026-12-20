@@ -50,6 +50,15 @@ jobs:
           python3 manager/tools/check_translations.py manager/src/main/res
           python3 manager/tools/check_translations.py daemon/src/main/res
 
+      # Same reasoning as the translation check above: these are host-compiled and host-run, need
+      # nothing from the NDK or Gradle, and catch a real bug class (a truncation off-by-one, a shell
+      # script that keeps going after a mount it depends on fails) far cheaper than waiting on the
+      # full Android build to find out.
+      - name: Run regression tests
+        run: |
+          tests/run-native-regressions.sh
+          tests/run-daemon-regressions.sh
+
       # A missing secret used to be skipped over in silence, and the build carried on to publish a
       # canary or a tag signed with the debug key — which the daemon's InstallerVerifier rejects,
       # and which nobody notices until someone tries to install the manager. On this repository the
