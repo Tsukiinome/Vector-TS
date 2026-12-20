@@ -60,6 +60,12 @@
     <string name="store_reinstall">Reinstall</string>
     <string name="store_choose_asset">Choose a file to install</string>
     <string name="store_share_asset">Share this file\'s link</string>
+
+    <!-- Repo source: which of the catalogue's two hosts to prefer -->
+    <string name="store_repo_source">Module repository</string>
+    <string name="store_repo_source_auto">Automatic</string>
+    <string name="store_repo_source_site">Main site</string>
+    <string name="store_repo_source_mirror">Mirror</string>
     <plurals name="store_asset_downloads">
         <item quantity="one">%1$d download</item>
         <item quantity="other">%1$d downloads</item>

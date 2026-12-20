@@ -52,6 +52,8 @@ open class StoreRepository(
     private val log: StoreLog,
     /** What each installed package is at, or null when the device could not be asked. */
     private val readInstalledVersions: suspend () -> Map<String, RepoVersion>?,
+    /** The host's current repo-source preference; read fresh on every request, never cached here. */
+    private val repoSource: () -> RepoSource = { RepoSource.AUTO },
 ) : StoreDataSource {
 
     private val api = StoreApi(client, log)
@@ -110,9 +112,10 @@ open class StoreRepository(
                 // Before reporting nothing, ask the cache — the bytes from the last successful
                 // visit are usually still on disk, and a stale catalogue is far more use than an
                 // empty screen.
+                val source = repoSource()
                 val fetched =
-                    api.catalog(freshness, everyPage = force, paint)
-                        ?: api.catalog(CacheControl.FORCE_CACHE, everyPage = false, paint)
+                    api.catalog(freshness, everyPage = force, source, paint)
+                        ?: api.catalog(CacheControl.FORCE_CACHE, everyPage = false, source, paint)
                             ?.copy(fromCache = true)
 
                 // Nothing on the network and nothing on disk. `loaded` still flips, so the screen
@@ -155,8 +158,9 @@ open class StoreRepository(
         withContext(Dispatchers.IO) {
             val freshness =
                 CacheControl.Builder().maxAge(DETAIL_MAX_AGE_MINUTES, TimeUnit.MINUTES).build()
-            api.details(packageName, freshness)
-                ?: api.details(packageName, CacheControl.FORCE_CACHE)
+            val source = repoSource()
+            api.details(packageName, freshness, source)
+                ?: api.details(packageName, CacheControl.FORCE_CACHE, source)
         }
 
     /**

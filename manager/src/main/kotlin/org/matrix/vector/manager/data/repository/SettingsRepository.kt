@@ -61,6 +61,16 @@ class SettingsRepository(context: Context) : StoreSettings, NetworkSettings {
     override val updateChannel: StateFlow<String> = _updateChannel.asStateFlow()
 
     /**
+     * Which of the catalogue's two hosts to use: "auto", "site" or "mirror". See RepoSource.
+     *
+     * Most people never need to touch this. It exists for someone whose own network cannot reach
+     * one of the two hosts at all, where the automatic fallback still costs a timeout on every
+     * refresh before it falls back to the one that works.
+     */
+    private val _repoSource = MutableStateFlow(prefs.getString("repo_source", "auto") ?: "auto")
+    override val repoSource: StateFlow<String> = _repoSource.asStateFlow()
+
+    /**
      * Resolve through Cloudflare rather than the network's own resolver.
      *
      * On by default. The mirrors this app depends on are the ones a network is most likely to
@@ -512,6 +522,11 @@ class SettingsRepository(context: Context) : StoreSettings, NetworkSettings {
     override fun setUpdateChannel(channel: String) {
         prefs.edit().putString("update_channel", channel).apply()
         _updateChannel.value = channel
+    }
+
+    override fun setRepoSource(source: String) {
+        prefs.edit().putString("repo_source", source).apply()
+        _repoSource.value = source
     }
 
     override fun setDohEnabled(enabled: Boolean) {

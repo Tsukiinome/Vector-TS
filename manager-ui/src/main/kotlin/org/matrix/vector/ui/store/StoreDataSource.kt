@@ -36,6 +36,14 @@ interface StoreSettings {
     /** The release channel preference, as a raw token ("stable" / "beta"). */
     val updateChannel: StateFlow<String>
 
+    /**
+     * Which of the catalogue's two hosts to use, as a raw token ("auto" / "site" / "mirror"). See
+     * [RepoSource]. Most readers never need to touch this: it exists for someone whose own network
+     * cannot reach one of the two at all, where the automatic fallback still costs a timeout on
+     * every refresh before it falls back.
+     */
+    val repoSource: StateFlow<String>
+
     /** Package names whose available update the user has muted. */
     val mutedUpdates: StateFlow<Set<String>>
 
@@ -43,6 +51,8 @@ interface StoreSettings {
     val storeInstalls: StateFlow<Map<String, StoreInstall>>
 
     fun setUpdateChannel(channel: String)
+
+    fun setRepoSource(source: String)
 
     /** Mute or un-mute the available update for [packageName] (the Details screen's options sheet). */
     fun setUpdatesMuted(packageName: String, muted: Boolean)

@@ -70,6 +70,7 @@ import org.matrix.vector.ui.SheetAction
 import org.matrix.vector.ui.SheetHeading
 import org.matrix.vector.ui.ToggleRow
 import org.matrix.vector.ui.net.DohSettingSection
+import org.matrix.vector.ui.store.RepoSourceSection
 import org.matrix.vector.manager.di.ServiceLocator
 import org.matrix.vector.ui.ColorWheel
 import org.matrix.vector.ui.ambience.AmbienceKind
@@ -246,6 +247,10 @@ LocalizedOverlay {
             // and a reader whose network breaks GitHub has no reason to look for it under Store.
             // The section itself is shared with LSPatch, which resolves the same way.
             DohSettingSection(settings, ServiceLocator.dns.status, ServiceLocator.dns::retry)
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+            RepoSourceSection(settings)
 
             ToggleRow(
                 title = stringResource(R.string.settings_open_externally),

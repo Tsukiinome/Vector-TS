@@ -130,7 +130,7 @@ object ServiceLocator {
         ModuleDetectionCache(File(context.cacheDir, "module-detection.tsv"))
     }
 
-    val store: RepoRepository by lazy { RepoRepository(http, daemon, appScope) }
+    val store: RepoRepository by lazy { RepoRepository(http, daemon, appScope, settings) }
 
     val installer: ModuleInstaller by lazy { ModuleInstaller(context, http) }
 
