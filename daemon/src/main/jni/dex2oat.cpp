@@ -85,20 +85,59 @@ extern "C" JNIEXPORT void JNICALL Java_org_matrix_vector_daemon_env_Dex2OatServe
                 mount(dex2oat64, d64p, nullptr, MS_BIND, nullptr);
                 mount(nullptr, d64p, nullptr, MS_BIND | MS_REMOUNT | MS_RDONLY, nullptr);
             }
-            execlp("resetprop", "resetprop", "--delete", "dalvik.vm.dex2oat-flags", nullptr);
         } else {
             LOGI("Disable dex2oat wrapper");
             detach_wrapper(r32p, dex2oat32);
             detach_wrapper(d32p, dex2oat32);
             detach_wrapper(r64p, dex2oat64);
             detach_wrapper(d64p, dex2oat64);
-            execlp("resetprop", "resetprop", "dalvik.vm.dex2oat-flags", "--inline-max-code-units=0",
-                   nullptr);
         }
 
-        PLOGE("Failed to resetprop");
-        exit(1);
+        // The dalvik.vm.dex2oat-flags property fallback is a separate, failure-only path (see
+        // enableDex2OatPropertyFallbackNative/disableDex2OatPropertyFallbackNative below): toggling
+        // it here on every single mount/unmount, including transient ones made while probing SELinux
+        // state, used to churn the property area for no benefit.
+        _exit(0);
     }
+}
+
+// Engages the dalvik.vm.dex2oat-flags fallback. Only called once the wrapper mount itself is
+// confirmed unusable -- never on an ordinary disable -- so this never races the mount toggle above.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_matrix_vector_daemon_env_Dex2OatServer_enableDex2OatPropertyFallbackNative(JNIEnv *, jobject) {
+    pid_t pid = fork();
+    if (pid < 0) {
+        PLOGE("fork for dex2oat-flags fallback");
+        return false;
+    }
+    if (pid == 0) {
+        execlp("resetprop", "resetprop", "dalvik.vm.dex2oat-flags", "--inline-max-code-units=0",
+               nullptr);
+        PLOGE("Failed to resetprop dalvik.vm.dex2oat-flags");
+        _exit(1);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+// Reverts the fallback once the wrapper mount is confirmed working again.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_matrix_vector_daemon_env_Dex2OatServer_disableDex2OatPropertyFallbackNative(JNIEnv *,
+                                                                                     jobject) {
+    pid_t pid = fork();
+    if (pid < 0) {
+        PLOGE("fork to clear dex2oat-flags fallback");
+        return false;
+    }
+    if (pid == 0) {
+        execlp("resetprop", "resetprop", "--delete", "dalvik.vm.dex2oat-flags", nullptr);
+        PLOGE("Failed to delete dalvik.vm.dex2oat-flags");
+        _exit(1);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 static int setsockcreatecon_raw(const char *context) {

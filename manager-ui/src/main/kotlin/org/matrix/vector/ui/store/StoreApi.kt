@@ -37,6 +37,32 @@ import okhttp3.Response
  * Either host can vanish. Without the site the mirror is shown as it is; without the mirror every
  * page is read, and the catalogue is the site's alone.
  */
+/**
+ * Which of [StoreApi]'s two hosts a reader is willing to ask, as a preference the reader states
+ * rather than [StoreApi] discovers: neither host tells a caller why it is unreachable, so this
+ * cannot replace [RepoSource.AUTO] falling back from one to the other, only override it for someone
+ * who already knows one of the two is the one their network cannot reach.
+ */
+enum class RepoSource {
+    AUTO,
+    SITE,
+    MIRROR,
+}
+
+/**
+ * Reads a [RepoSource] back from the raw token a [StoreSettings.repoSource] stores it as.
+ *
+ * Anything other than "site" or "mirror" — including a value from a future version this one
+ * doesn't know, or none stored yet — is read as [RepoSource.AUTO], the one choice that is always
+ * safe to fall back to.
+ */
+fun parseRepoSource(token: String): RepoSource =
+    when (token) {
+        "site" -> RepoSource.SITE
+        "mirror" -> RepoSource.MIRROR
+        else -> RepoSource.AUTO
+    }
+
 internal class StoreApi(
     client: OkHttpClient,
     private val log: StoreLog,
@@ -81,13 +107,23 @@ internal class StoreApi(
      * stable release beside it — and costs the whole index, so it is for a reader who asked.
      *
      * [onBase] receives the mirror's list as soon as it is read, before the site has corrected it.
+     *
+     * [preferredSource] forces one host and skips the other entirely, for a reader on a network
+     * that cannot reach it at all — asking anyway would only add a timeout to every refresh. The
+     * site cannot serve a snapshot on its own ([SITE]'s walk always starts at page one, `everyPage`
+     * or not), and the mirror alone is never corrected, so it is shown exactly as current as its
+     * last rebuild.
      */
     fun catalog(
         cacheControl: CacheControl,
         everyPage: Boolean,
+        preferredSource: RepoSource = RepoSource.AUTO,
         onBase: (StoreCatalog) -> Unit = {},
     ): StoreCatalog? {
-        val base = fetchSnapshot(cacheControl)?.also(onBase)
+        val base =
+            if (preferredSource == RepoSource.SITE) null
+            else fetchSnapshot(cacheControl)?.also(onBase)
+        if (preferredSource == RepoSource.MIRROR) return base
         val modules = LinkedHashMap<String, OnlineModule>()
         base?.modules?.associateByTo(modules) { it.name }
         // With nothing to compare against, there is no page at which to stop.
@@ -142,15 +178,27 @@ internal class StoreApi(
      * The full record for one module, from the site first because the mirror's lags.
      *
      * Read as strictly as a catalogue entry, and only accepted as the module that was asked for:
-     * the caller files it under that name.
+     * the caller files it under that name. [preferredSource] drops the other host from the
+     * fallback sequence entirely, same as in [catalog].
      */
-    fun details(packageName: String, cacheControl: CacheControl): OnlineModule? =
-        sequenceOf(site, mirror).firstNotNullOfOrNull { host ->
+    fun details(
+        packageName: String,
+        cacheControl: CacheControl,
+        preferredSource: RepoSource = RepoSource.AUTO,
+    ): OnlineModule? {
+        val hosts =
+            when (preferredSource) {
+                RepoSource.AUTO -> sequenceOf(site, mirror)
+                RepoSource.SITE -> sequenceOf(site)
+                RepoSource.MIRROR -> sequenceOf(mirror)
+            }
+        return hosts.firstNotNullOfOrNull { host ->
             fetch("${host}module/$packageName.json", cacheControl) { response ->
                 val root = JsonParser.parseReader(response.body.charStream()).asJsonObject
                 bind(root)?.takeIf { it.name == packageName }
             }
         }
+    }
 
     private fun fetchSnapshot(cacheControl: CacheControl): StoreCatalog? {
         val url = mirror + "modules.json"

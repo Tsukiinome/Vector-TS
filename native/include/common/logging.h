@@ -3,6 +3,7 @@
 #include <android/log.h>
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <array>
 
 /**
@@ -69,9 +70,11 @@ template <typename... T>
 inline void LogToAndroid(int prio, const char *tag, fmt::format_string<T...> fmt, T &&...args) {
     // Using a stack-allocated buffer for performance.
     std::array<char, 1024> buf{};
-    // format_to_n is safe against buffer overflows.
+    // format_to_n never writes past buf.size() - 1, but result.size is the size the *untruncated*
+    // message would have had, which can be far larger than the buffer -- so it must be clamped
+    // before use as an index, or a long enough message writes the terminator out of bounds.
     auto result = fmt::format_to_n(buf.data(), buf.size() - 1, fmt, std::forward<T>(args)...);
-    buf[result.size] = '\0';
+    buf[std::min(result.size, buf.size() - 1)] = '\0';
     __android_log_write(prio, tag, buf.data());
 }
 }  // namespace vector::native::detail
