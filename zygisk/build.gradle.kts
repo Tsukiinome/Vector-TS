@@ -98,8 +98,10 @@ androidComponents {
         // --- Define output locations and file names ---
         // Stage all files in a temporary directory inside 'build' before zipping
         val tempModuleDir = project.layout.buildDirectory.dir("module/${variant.name}")
-        val zipFileName =
-            "Vector-v${versionNameProvider.get()}-${versionCodeProvider.get()}-$variantCapped.zip"
+        // "Vector-TS-<commit count>", not "Vector-v<version>-<commit count>": this fork does not
+        // cut its own version bumps for every build, so the commit count is the only part that
+        // actually identifies one build from the next, and is what every download should read.
+        val zipFileName = "Vector-TS-${versionCodeProvider.get()}-$variantCapped.zip"
 
         // Using Sync ensures that stale files from previous runs are removed.
         val prepareModuleFilesTask =
