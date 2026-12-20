@@ -47,8 +47,14 @@ abstract class GitLatestTagValueSource : ValueSource<String, ValueSourceParamete
 
     override fun obtain(): String {
         val output = ByteArrayOutputStream()
+        // Only "v*" tags: a stable release is cut by pushing one of those (see core.yml's "stable
+        // release" step), and this repository's own CI also pushes a "canary-<code>" tag on every
+        // build of master. Without this filter, a canary tag -- which keeps growing and so usually
+        // sorts above the last real "vX.Y" -- becomes the version name, turning every build's
+        // version into the self-defeating "canary-1234" instead of the version it was actually
+        // built from.
         val result = execOperations.exec {
-            commandLine("git", "tag", "--list", "--sort=-v:refname")
+            commandLine("git", "tag", "--list", "v*", "--sort=-v:refname")
             standardOutput = output
             isIgnoreExitValue = true
         }
