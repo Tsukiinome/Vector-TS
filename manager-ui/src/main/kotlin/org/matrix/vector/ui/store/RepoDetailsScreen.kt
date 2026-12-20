@@ -927,31 +927,31 @@ private fun AssetSheet(release: Release, onDismiss: () -> Unit, onPick: (Release
                 },
                 // Sharing the asset's own link is a separate action from picking it to install, so
                 // it sits as its own trailing target rather than inside the row's click -- tapping
-                // share should never also kick off a download.
-                trailingContent =
-                    if (asset.downloadUrl == null) null
-                    else
-                        @Composable {
-                            // Re-read rather than trusted as a smart cast: this lambda is stored
-                            // for Compose to invoke later, not run inline where the null check
-                            // above is visible, so the compiler cannot carry that check in here.
-                            val downloadUrl = checkNotNull(asset.downloadUrl)
-                            IconButton(
-                                onClick = {
-                                    val sendIntent =
-                                        Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, downloadUrl)
-                                        }
-                                    context.startActivity(Intent.createChooser(sendIntent, null))
-                                }
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Share,
-                                    contentDescription = stringResource(UiR.string.store_share_asset),
-                                )
+                // share should never also kick off a download. The lambda itself is always the
+                // same, non-nullable value (a branch that only sometimes returns a lambda doesn't
+                // compile: an `if`/`else` used as the argument can't be target-typed as a
+                // composable function type, and is inferred as plain `Unit` instead); when there is
+                // nothing to share, it renders nothing rather than being left out.
+                trailingContent = {
+                    val downloadUrl = asset.downloadUrl
+                    if (downloadUrl != null) {
+                        IconButton(
+                            onClick = {
+                                val sendIntent =
+                                    Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, downloadUrl)
+                                    }
+                                context.startActivity(Intent.createChooser(sendIntent, null))
                             }
-                        },
+                        ) {
+                            Icon(
+                                Icons.Rounded.Share,
+                                contentDescription = stringResource(UiR.string.store_share_asset),
+                            )
+                        }
+                    }
+                },
                 colors = sheetRowColors,
             ) { Text(asset.name.orEmpty()) }
         }
