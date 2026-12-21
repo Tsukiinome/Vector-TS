@@ -120,6 +120,25 @@ object CliSocketServer {
         }
       }
 
+      // A stop request is answered only after the cleanup it asked for is done, so whoever sent it
+      // knows the dex2oat wrappers are gone before userspace is torn down. Root only: the token
+      // alone is baked into a world-readable APK.
+      if (request.command == "stop") {
+        val fromRoot = runCatching { socket.peerCredentials.uid }.getOrDefault(-1) == 0
+        val done =
+            fromRoot &&
+                request.action == "emulated-soft-reboot" &&
+                VectorDaemon.prepareForShutdown()
+        output.writeUTF(
+            VectorIPC.gson.toJson(
+                CliResponse(
+                    success = done,
+                    error = if (done) null else "Stop refused or cleanup incomplete")))
+        output.flush()
+        if (done) VectorDaemon.exitSoon()
+        return
+      }
+
       // Standard commands go to CliHandler as usual
       val response = CliHandler.execute(request)
       output.writeUTF(VectorIPC.gson.toJson(response))

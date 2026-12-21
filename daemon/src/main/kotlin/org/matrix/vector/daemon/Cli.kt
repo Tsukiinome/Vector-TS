@@ -40,17 +40,35 @@ object VectorIPC {
           .setPrettyPrinting()
           .create()
 
-  fun transmit(request: CliRequest): CliResponse {
+  /**
+   * Asks the daemon that owns the CLI socket to clean up and exit, for an emulated soft reboot or
+   * because a new daemon is replacing it. True only once the old daemon said it is done, which it
+   * does before it exits; it is never true for a daemon that did not answer.
+   */
+  fun requestStop(timeoutMs: Int, quiet: Boolean = false): Boolean =
+      transmit(
+              CliRequest(command = "stop", action = "emulated-soft-reboot"),
+              readTimeoutMs = timeoutMs,
+              quiet = quiet)
+          .success
+
+  fun transmit(
+      request: CliRequest,
+      readTimeoutMs: Int = 0,
+      quiet: Boolean = false
+  ): CliResponse {
     val socket = LocalSocket()
     return try {
       val cliSocket = FileSystem.socketPath.toString()
       val socketFile = java.io.File(cliSocket)
 
-      if (!socketFile.exists()) {
+      if (!socketFile.exists() && !quiet) {
         System.err.println("Error: Socket file not found at $cliSocket")
         System.err.println("Current UID: ${android.os.Process.myUid()}")
       }
       socket.connect(LocalSocketAddress(cliSocket, LocalSocketAddress.Namespace.FILESYSTEM))
+      // A daemon that is wedged must not hold up a reboot, so the stop request bounds its wait.
+      if (readTimeoutMs > 0) socket.soTimeout = readTimeoutMs
 
       val output = DataOutputStream(socket.outputStream)
       val input = DataInputStream(socket.inputStream)
@@ -220,6 +238,11 @@ class Cli : Callable<Int> {
       if (uid != 0) {
         System.err.println("Permission denied: Vector CLI must run as root.")
         exitProcess(1)
+      }
+      // Used by emulated-soft-reboot.sh. Kept out of the picocli tree on purpose: it is not a
+      // user command, and it has to work with nothing but the daemon's own socket.
+      if (args.size == 2 && args[0] == "stop" && args[1] == "--emulated-soft-reboot") {
+        exitProcess(if (VectorIPC.requestStop(timeoutMs = 4000, quiet = true)) 0 else 1)
       }
       val mainThread = Thread.currentThread()
       Runtime.getRuntime()

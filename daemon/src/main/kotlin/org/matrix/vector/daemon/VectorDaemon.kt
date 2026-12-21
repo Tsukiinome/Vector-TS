@@ -26,6 +26,7 @@ import org.matrix.vector.daemon.data.FileSystem
 import org.matrix.vector.daemon.env.CliSocketServer
 import org.matrix.vector.daemon.env.Dex2OatServer
 import org.matrix.vector.daemon.env.LogcatMonitor
+import org.matrix.vector.daemon.env.PreviousDaemon
 import org.matrix.vector.daemon.ipc.BRIDGE_TRANSACTION_CODE
 import org.matrix.vector.daemon.ipc.ManagerService
 import org.matrix.vector.daemon.ipc.SystemServerService
@@ -79,9 +80,44 @@ object VectorDaemon {
    */
   @Volatile private var bridgeBinder: IBinder? = null
 
+  /**
+   * Set once this daemon has agreed to stop for a reboot or for its replacement.
+   *
+   * From then on it must not claim anything again: a system_server that dies while the userspace
+   * is being torn down would otherwise have this daemon re-register the rendezvous and re-inject
+   * into a framework that belongs to the daemon taking over.
+   */
+  @Volatile private var stopping = false
+
+  /**
+   * Undoes what this daemon put into the global mount namespace and refuses new work, for an
+   * emulated soft reboot or a replacement daemon. True when nothing of ours is left mounted.
+   */
+  fun prepareForShutdown(): Boolean {
+    if (stopping) return true
+    stopping = true
+    return runCatching { Dex2OatServer.shutdown() }
+        .onFailure { Log.e(TAG, "Failed to detach the dex2oat wrappers", it) }
+        .getOrDefault(false)
+  }
+
+  /** Exits a moment later, so that the caller who asked for it still receives its answer. */
+  fun exitSoon() {
+    Thread {
+          Thread.sleep(100)
+          // Not halt: the shutdown hook is what hands the lock back.
+          kotlin.system.exitProcess(0)
+        }
+        .apply { isDaemon = true }
+        .start()
+  }
+
   @JvmStatic
   fun main(args: Array<String>) {
-    if (!FileSystem.tryLock()) kotlin.system.exitProcess(0)
+    // Before the lock, not after it: when a manager replays the stages without stopping the last
+    // daemon, the lock cannot be relied on to tell the two apart, but the socket always can.
+    PreviousDaemon.askToStepAside()
+    if (!PreviousDaemon.acquireLock()) kotlin.system.exitProcess(0)
 
     // `activity` is system_server's own, registered long after the specialization in which the
     // module comes looking for us, so at boot nothing answers it and a binder there means someone
@@ -182,6 +218,7 @@ object VectorDaemon {
           val deathRecipient =
               object : IBinder.DeathRecipient {
                 override fun binderDied() {
+                  if (stopping) return // see [stopping]: the next daemon owns the framework now
                   Log.w(TAG, "System Server died! Clearing caches and re-injecting...")
                   bridgeBinder?.unlinkToDeath(this, 0)
                   bridgeBinder = null
