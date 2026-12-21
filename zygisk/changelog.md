@@ -1,21 +1,39 @@
-Vector 2.2 is a hotfix for 2.1, and it brings libxposed API 102 — where a module can be swapped out without taking the process down with it.
+Vector-TS 1.0 is the first release of this fork: a rebrand of [Vector](https://github.com/JingMatrix/Vector) by JingMatrix, with a batch of fixes and features — some ported and adapted from [byemaxx/Vector-SR](https://github.com/byemaxx/Vector-SR), some original — all written to work the same way on every root implementation (KernelSU, KernelSU Next, TsukiSU, Magisk, APatch), not tuned for one phone.
 
-> [!IMPORTANT]
-> If you installed the manager as a separate app, uninstall it before updating: a 2.1 manager cannot talk to a 2.2 daemon. A parasitic manager needs nothing.
+### 🔁 Survives an emulated soft reboot, on any root manager
+Some root managers (the KernelSU family) replay a module's stages on a "soft reboot" without stopping the previous daemon first, leaving two daemons fighting over the same hooks and the framework dead in the water. A new daemon now asks whatever daemon is already running to step aside over its own CLI socket *before* it tries to take the lock — this doesn't depend on any manager calling a special script, so it also covers Magisk and APatch. A dedicated `emulated-soft-reboot.sh` module script gives managers that do have that stage a clean, explicit way to ask for it. On shutdown, every stacked layer of the dex2oat wrapper is unmounted, not just the top one — so a daemon that gets replaced never leaves the next one hooking on top of stale mounts.
 
-### 🩹 What 2.1 got wrong
-*   🪝 **No hooks in release builds.** Modules loaded, and then nothing happened. R8 had merged `XResources` into a shared class that `XposedHelpers.findClass` touches on its way in, and `XResources` cannot resolve until the device has generated its super class. One failure is permanent, so every `findClass` in `system_server` failed for the rest of the boot.
-*   🔗 **Canaries installed the wrong build.** Press install on a canary, get the newest release. The page is rebuilt around the builds themselves: each row a head commit, with its author, its pull request, and the issues closed since the build you are running.
+### 🪶 Smaller, leaner native code
+Every native target now builds with hidden symbol visibility, per-symbol sections (`-ffunction-sections`/`-fdata-sections` + `--gc-sections`) and thin LTO in release builds, across all four ABIs. Less to load, less to page in. If your phone feels a bit snappier on this build than on upstream Vector, this is very likely why.
 
-### 🔁 libxposed API 102
-Hot reload — a module's code replaced inside a process that is already running it. No more killing every process you are injected into to try a change, and no more reboot when the module hooks the system, taking with it the state you were trying to reproduce. Updates can reach processes still running the old code, if the module agrees to it. Around that: an entry class can step out of lifecycle callbacks while its siblings carry on, hookers swap atomically, and a module targeting 102 leaves the legacy API alone.
+### 🛡️ A more resilient dex2oat wrapper
+The `dalvik.vm.dex2oat-flags` property fallback used to toggle on *every* mount/unmount, including transient ones (SELinux flipping to permissive and back). It's now a separate, failure-only path: it only engages once the wrapper mount is confirmed broken, and reverts once a later mount succeeds again — so it no longer churns the property area for nothing.
 
-### 👥 One module, one configuration
-A module is one package and one binary for the whole device, so its configuration belongs to the package; only its presence varies per user. Nothing enforced that, and a module installed in one user could run inside another user's applications. It now runs only in the users that installed it — `system_server` excepted, since it belongs to none of them.
+### 📋 A manifest fallback for modules `PackageParser` can't read
+When building the list of modules to inject into `system_server`, a module whose manifest `PackageParser` rejects used to come through with next to no info attached. It now falls back to reading the same binary manifest through the platform's own `AssetManager`, which is considerably less strict.
 
-### 🧹 Everything else
-The IPC interfaces moved into Vector's own namespace, and the refactor shook out a run of unrelated bugs: JNI exceptions left pending across the native boundary, one of which left a process without Xposed while the log announced success; "Install as an app" going green for a copy that was a different build; an unbounded wait on a binder thread; a health flag latched before the work it reports. And the monochrome icon now carries the statue's own line work, so the themed launcher icon finally says what it is.
+### 🔗 Share a release asset
+Every asset row in a release's picker now has its own share button, separate from the one that installs it — so you can hand a teammate the download link without installing it yourself first.
+
+### 🌐 Choose where the module catalogue loads from
+The Store can now load the module catalogue from the main site, its mirror, or try one then fall back to the other automatically — configurable from the settings sheet.
+
+### ✅ Regression tests, and two real bugs they caught
+Ported Vector-SR's host-run regression test suite (native + daemon shell script, no device or emulator needed, runs in CI on every push). Writing and running them for real surfaced two genuine, pre-existing bugs:
+- A 1-byte buffer overflow in the native logger (`logging.h`) when a single log line hit the buffer's exact size.
+- The daemon's resource-cache isolation mount had no error checking at all — a failed `mount` used to let the daemon start up unprotected instead of failing loudly.
+
+Both are fixed.
+
+### 🏷️ Proper naming
+Builds used to call themselves `Vector-vcanary-3120` — a leftover of how the canary tags collided with the stable-version lookup. Builds and their zip files are now plainly named `Vector-TS-<build number>`.
+
+### 🧹 A simpler Home screen
+Dropped the "Try a canary" and "Discussions" buttons, and the whole commit/contributor activity feed at the bottom of the Home screen — more noise than use for most people. "Review a change" and "Report a problem" stay, and now point at this fork instead of upstream Vector.
+
+### 🏗️ Full rebrand
+Every user-facing name, link and author field now says Vector-TS / Tsukiinome, while keeping Vector's own GPLv3 copyright and attribution intact, as the license requires.
 
 ---
 
-*The two fixes at the top exist because you reported them. Thank you — please keep telling us what breaks.*
+*As always with a fork: this one runs on JingMatrix's work on Vector, with ideas from byemaxx's Vector-SR along the way. Thanks to both.*
