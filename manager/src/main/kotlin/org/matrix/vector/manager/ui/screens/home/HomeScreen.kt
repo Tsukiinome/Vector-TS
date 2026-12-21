@@ -283,31 +283,19 @@ fun HomeScreen(
                     // open-ended — six months can be a hundred rows — so anything placed after it
                     // is effectively unreachable without a long scroll.
                     item {
-                        TakePartSection(
-                            onOpen = ::open,
-                            onCanary = onOpenCanary,
-                            onReport = onOpenReport,
-                        )
+                        TakePartSection(onOpen = ::open, onReport = onOpenReport)
                         Spacer(Modifier.height(14.dp))
                         ProjectFooter(feed = feed, onClick = { open(GitHubRepository.REPO_URL) })
                         Spacer(Modifier.height(26.dp))
                     }
 
-                    communitySection(
-                        feed = feed,
-                        items = feedItems,
-                        loadingHistory = loadingHistory,
-                        historyStalled = historyStalled,
-                        windowChanged = windowChanged,
-                        authorFilter = authorFilter,
-                        onLoadMoreHistory = viewModel::loadMoreHistory,
-                        onToggleAuthor = viewModel::toggleAuthorFilter,
-                        onClearAuthors = viewModel::clearAuthorFilter,
-                        onOpenCommit = { c -> open(c.htmlUrl ?: GitHubRepository.REPO_URL) },
-                        onOpenPullRequest = { pr -> open("${GitHubRepository.REPO_URL}/pull/$pr") },
-                        onOpenProfile = { c -> open(c.profileUrl ?: GitHubRepository.REPO_URL) },
-                    )
-
+                    // The commit/contributor activity rail that used to follow here
+                    // (communitySection) is deliberately not shown: a fork's commit history is
+                    // overwhelmingly the upstream project's own history (JingMatrix and the rest of
+                    // Vector's contributors, not this fork's own handful of changes), which reads
+                    // as noise rather than useful information to an ordinary user. The data it was
+                    // built from is left wired up in the ViewModel rather than torn out, so this can
+                    // come back if that turns out to be wanted later.
                     item { Spacer(Modifier.height(24.dp)) }
                 }
             }
