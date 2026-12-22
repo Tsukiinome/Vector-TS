@@ -223,11 +223,12 @@ jobs:
       #
       # Marked prerelease so `releases/latest` — which is what update checks read — keeps pointing
       # at the last stable tag.
+      # Disabled on every push to master: with a stable release now out, a canary on every commit
+      # was more release-page noise than it was worth. Still available on demand via
+      # Actions -> Core -> Run workflow (workflow_dispatch), for anyone who wants to test
+      # the current state of master before a release.
       - name: Publish canary prerelease
-        if: >-
-          success() &&
-          (github.event_name == 'workflow_dispatch' ||
-           (github.event_name == 'push' && github.ref == 'refs/heads/master'))
+        if: ${{ success() && github.event_name == 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_CODE: ${{ steps.prepareArtifact.outputs.versionCode }}
@@ -272,10 +273,7 @@ jobs:
       # that the releases page is still mostly releases. Sorted by version code, which is the commit
       # count and therefore monotonic, rather than by date, which reruns and reverts can disorder.
       - name: Keep only the five most recent canaries
-        if: >-
-          success() &&
-          (github.event_name == 'workflow_dispatch' ||
-           (github.event_name == 'push' && github.ref == 'refs/heads/master'))
+        if: ${{ success() && github.event_name == 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
